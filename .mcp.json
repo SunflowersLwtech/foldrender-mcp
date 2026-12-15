@@ -1,0 +1,1 @@
+{ "mcpServers": { "foldrender": { "command": "npx", "args": ["-y", "github:SunflowersLwtech/foldrender-mcp"] } } }

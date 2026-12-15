@@ -1,0 +1,9 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sunflowerslwtech/foldrender",
+  "description": "Publish self-contained HTML artifacts as links and read back human annotations/decisions into agent context (FoldRender).",
+  "repository": { "url": "https://github.com/SunflowersLwtech/foldrender-mcp", "source": "github" },
+  "version": "0.1.0",
+  "websiteUrl": "https://foldrender.dev",
+  "remotes": [ { "type": "streamable-http", "url": "https://foldrender.dev/artifacts/api/mcp" } ]
+}

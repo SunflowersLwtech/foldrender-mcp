@@ -1,0 +1,11 @@
+{
+  "name": "foldrender-mcp",
+  "version": "0.1.0",
+  "description": "Stdio MCP bridge to FoldRender's hosted MCP endpoint (publish HTML artifacts as links, read back human annotations/decisions).",
+  "license": "MIT",
+  "bin": { "foldrender-mcp": "index.js" },
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "https://github.com/SunflowersLwtech/foldrender-mcp.git" },
+  "keywords": ["mcp", "model-context-protocol", "foldrender", "artifacts", "agent"],
+  "files": ["index.js", "README.md", "LICENSE"]
+}

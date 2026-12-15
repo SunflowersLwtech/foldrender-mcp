@@ -1,0 +1,8 @@
+{
+  "name": "foldrender",
+  "version": "0.1.0",
+  "description": "Publish HTML artifacts as links and read back human annotations/decisions (FoldRender).",
+  "mcpServers": {
+    "foldrender": { "command": "npx", "args": ["-y", "github:SunflowersLwtech/foldrender-mcp"] }
+  }
+}
