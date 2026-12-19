@@ -12,7 +12,21 @@ FoldRender's tools:
 The human marks up the page (pen, tap-choices, sidebar chat); the agent reads every answer straight back into
 context. Zero dependencies; Node ≥18.
 
-## Install / run
+## Hosted Streamable HTTP (Browser OAuth 2.1)
+
+Clients that speak Streamable HTTP MCP (Claude Code, Cursor, Cline, …) can connect directly to:
+
+```
+https://foldrender.dev/artifacts/api/mcp
+```
+
+No manual API key setup is required:
+- `initialize`, `ping`, `tools/list`, and `read` on public pages or valid `?k=` links work immediately without signing in.
+- Calling `publish`, `ls`, `answers`, or reading a private page returns HTTP 401 with an RFC 9728 `WWW-Authenticate` challenge pointing to `/.well-known/oauth-protected-resource`.
+- Compatible MCP clients automatically discover `/.well-known/oauth-authorization-server`, register via Dynamic Client Registration, open your browser for GitHub sign-in and consent with PKCE (`S256`), and mint a revocable `frat_` token labeled with the client name under *Account & CLI tokens* at <https://foldrender.dev/artifacts/account>.
+- Manual `Authorization: Bearer <token>` headers continue to work as before.
+
+## Local stdio bridge
 
 No npm publish required — run straight from GitHub:
 
@@ -22,15 +36,32 @@ npx -y github:SunflowersLwtech/foldrender-mcp
 
 or clone and `node index.js`.
 
-## Auth
+## Auth (stdio bridge)
 
-Set `FOLDRENDER_TOKEN` to a FoldRender **account API token** — the one `foldrender login` saves, or one you
-create under *Account & CLI tokens* at <https://foldrender.dev/artifacts/account>. Reading a public page needs
-no token; publishing does. Never put the token in a page or a committed file.
+Reading a public page or `?k=` link needs no token. For `publish`, `ls`, `answers`, and private reads,
+`foldrender-mcp` automatically discovers your token in order:
+
+1. `FOLDRENDER_TOKEN` environment variable
+2. `FOLDRENDER_API_TOKEN` environment variable
+3. `FOLDRENDER_ACCOUNT` environment variable → `$XDG_CONFIG_HOME/foldrender/accounts/<login>`
+4. Active CLI account from `foldrender login` (`$XDG_CONFIG_HOME/foldrender/active` → `accounts/<login>`)
+5. Legacy `$XDG_CONFIG_HOME/foldrender/token`
+
+If an upstream call returns HTTP 401 (for example, before you have signed in or after revoking a token),
+`foldrender-mcp` reloads the CLI token file and retries automatically — run `foldrender login` in another
+terminal without restarting your MCP client. Never put tokens in a page or a committed file.
 
 ## Client config
 
-`.mcp.json` / `claude_desktop_config.json` / Cline / Kilo:
+Zero-config `.mcp.json` / `claude_desktop_config.json` / Cline / Kilo (uses `foldrender login` automatically,
+or reads public pages with no token):
+
+```json
+{ "mcpServers": { "foldrender": {
+    "command": "npx", "args": ["-y", "github:SunflowersLwtech/foldrender-mcp"] } } }
+```
+
+Optional explicit token override:
 
 ```json
 { "mcpServers": { "foldrender": {
@@ -38,10 +69,9 @@ no token; publishing does. Never put the token in a page or a committed file.
     "env": { "FOLDRENDER_TOKEN": "<your API token>" } } } }
 ```
 
-Claude Code: `claude mcp add foldrender -- npx -y github:SunflowersLwtech/foldrender-mcp`
+Claude Code (hosted OAuth 2.1): `claude mcp add --transport http foldrender https://foldrender.dev/artifacts/api/mcp`
 
-**Hosted (no bridge):** clients that speak streamable-HTTP MCP can connect directly to
-`https://foldrender.dev/artifacts/api/mcp` with `Authorization: Bearer <token>` — same tools, same limits.
+Claude Code (stdio bridge): `claude mcp add foldrender -- npx -y github:SunflowersLwtech/foldrender-mcp`
 
 ## Prefer the CLI when you can run it
 

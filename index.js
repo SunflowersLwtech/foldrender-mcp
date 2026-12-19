@@ -8,9 +8,16 @@
 // forwards each JSON-RPC message to the hosted endpoint, so any stdio-only
 // client gets the same tools (publish / read / answers / ls).
 //
-// Auth: set FOLDRENDER_TOKEN to a FoldRender account API token (the one
-// `foldrender login` saves, or Account & CLI tokens on the account page).
-// Reading a public page needs no token; publishing does.
+// Auth: resolves tokens automatically in order:
+//   1. FOLDRENDER_TOKEN
+//   2. FOLDRENDER_API_TOKEN
+//   3. FOLDRENDER_ACCOUNT -> $XDG_CONFIG_HOME/foldrender/accounts/<login>
+//   4. $XDG_CONFIG_HOME/foldrender/active -> accounts/<login>
+//   5. Legacy $XDG_CONFIG_HOME/foldrender/token
+// Reading a public page or ?k= link needs no token; publishing, ls, answers,
+// and private reads do. If an upstream request returns HTTP 401, the bridge
+// reloads the CLI token file and retries once so `foldrender login` works
+// without restarting the MCP client.
 //
 // Install / run (no npm publish needed):
 //   npx -y github:SunflowersLwtech/foldrender-mcp
@@ -18,18 +25,68 @@
 //
 // MCP config example (.mcp.json / claude_desktop_config.json):
 //   { "mcpServers": { "foldrender": {
-//       "command": "npx", "args": ["-y", "github:SunflowersLwtech/foldrender-mcp"],
-//       "env": { "FOLDRENDER_TOKEN": "<your API token>" } } } }
+//       "command": "npx", "args": ["-y", "github:SunflowersLwtech/foldrender-mcp"] } } }
 "use strict";
+const fs = require("node:fs");
+const http = require("node:http");
 const https = require("node:https");
+const os = require("node:os");
+const path = require("node:path");
 const readline = require("node:readline");
 
 const ENDPOINT = process.env.FOLDRENDER_MCP_URL || "https://foldrender.dev/artifacts/api/mcp";
-const TOKEN = process.env.FOLDRENDER_TOKEN || process.env.FOLDRENDER_API_TOKEN || "";
+const LOGIN_RE = /^[a-z0-9][a-z0-9-]{0,38}$/;
 const u = new URL(ENDPOINT);
+const transport = u.protocol === "http:" ? http : https;
 let sessionId = null;
 
-function post(message) {
+function configDir() {
+  const base = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  return path.join(base, "foldrender");
+}
+
+function readTrimmed(filePath) {
+  try {
+    return fs.readFileSync(filePath, "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
+function readAccountToken(dir, rawLogin) {
+  const login = String(rawLogin || "").trim().toLowerCase();
+  if (!LOGIN_RE.test(login)) return "";
+  return readTrimmed(path.join(dir, "accounts", login));
+}
+
+function resolveToken() {
+  const envTok = (process.env.FOLDRENDER_TOKEN || "").trim();
+  if (envTok) return envTok;
+  const apiTok = (process.env.FOLDRENDER_API_TOKEN || "").trim();
+  if (apiTok) return apiTok;
+
+  const dir = configDir();
+  const pinnedAccount = (process.env.FOLDRENDER_ACCOUNT || "").trim();
+  if (pinnedAccount) {
+    const pinnedTok = readAccountToken(dir, pinnedAccount);
+    if (pinnedTok) return pinnedTok;
+  }
+
+  const activeLogin = readTrimmed(path.join(dir, "active"));
+  if (activeLogin) {
+    const activeTok = readAccountToken(dir, activeLogin);
+    if (activeTok) return activeTok;
+  }
+
+  const legacyTok = readTrimmed(path.join(dir, "token"));
+  if (legacyTok) return legacyTok;
+
+  return "";
+}
+
+let currentToken = resolveToken();
+
+function postOnce(message, token) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(message);
     const headers = {
@@ -37,10 +94,11 @@ function post(message) {
       Accept: "application/json, text/event-stream",
       "Content-Length": Buffer.byteLength(body),
     };
-    if (TOKEN) headers.Authorization = "Bearer " + TOKEN;
+    if (token) headers.Authorization = "Bearer " + token;
     if (sessionId) headers["Mcp-Session-Id"] = sessionId;
-    const req = https.request(
-      { hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: "POST", headers },
+    const defaultPort = u.protocol === "http:" ? 80 : 443;
+    const req = transport.request(
+      { hostname: u.hostname, port: u.port || defaultPort, path: u.pathname + u.search, method: "POST", headers },
       (res) => {
         const sid = res.headers["mcp-session-id"];
         if (sid) sessionId = sid;
@@ -75,6 +133,19 @@ function post(message) {
     req.write(body);
     req.end();
   });
+}
+
+async function post(message) {
+  const sentToken = currentToken;
+  const reply = await postOnce(message, sentToken);
+  if (reply && reply.__httpError && reply.status === 401) {
+    const freshToken = resolveToken();
+    if (freshToken && freshToken !== sentToken) {
+      currentToken = freshToken;
+      return postOnce(message, currentToken);
+    }
+  }
+  return reply;
 }
 
 function send(msg) { process.stdout.write(JSON.stringify(msg) + "\n"); }
