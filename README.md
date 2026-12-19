@@ -4,13 +4,17 @@ A **stdio MCP server** that bridges to [FoldRender](https://foldrender.dev)'s ho
 MCP client that installs servers as a local command (Cline, Zed, Kilo Code, Gemini CLI, Claude Code, …) gets
 FoldRender's tools:
 
-- `publish` — package a self-contained HTML page (plan / diagram / RFC / report) as a link openable on any device
+- `publish` — package a self-contained HTML or Markdown page as a link openable on any device (retried safely with a per-call `Idempotency-Key`)
+- `edit` — apply 1–64 targeted `{old, new}` HTML replacements with optional `base` revision check
+- `share` — inspect or update visibility (`private`/`link`/`public`/`shared`), `reset_link`, `collab`, `copy`, and collaborator/team grants
+- `rm` / `unrm` — soft-delete a page to the recycle bin or restore a binned page
 - `read` — read a published page back as clean Markdown (facts, `## Notes`, `## Answers`)
 - `answers` — the page's tap-choices / decisions as JSON (what the human picked)
-- `ls` — list your pages
+- `ls` — list your pages with optional `query`, `access`, `folder`, `limit`, and `include_shared` filters
 
 The human marks up the page (pen, tap-choices, sidebar chat); the agent reads every answer straight back into
-context. Zero dependencies; Node ≥18.
+context. Zero dependencies; Node ≥18. Supports both `https://` and local `http://` endpoints via `FOLDRENDER_MCP_URL`,
+bounded exponential backoff retries on transient network/5xx errors, and actionable remediation messages for HTTP 401, 403, and 429 responses.
 
 ## Install / run
 

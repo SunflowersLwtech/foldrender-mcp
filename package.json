@@ -5,6 +5,7 @@
   "license": "MIT",
   "bin": { "foldrender-mcp": "index.js" },
   "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/bridge.test.mjs" },
   "repository": { "type": "git", "url": "https://github.com/SunflowersLwtech/foldrender-mcp.git" },
   "keywords": ["mcp", "model-context-protocol", "foldrender", "artifacts", "agent"],
   "files": ["index.js", "README.md", "LICENSE"]
