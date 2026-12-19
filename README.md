@@ -24,21 +24,36 @@ or clone and `node index.js`.
 
 ## Auth
 
-Set `FOLDRENDER_TOKEN` to a FoldRender **account API token** — the one `foldrender login` saves, or one you
-create under *Account & CLI tokens* at <https://foldrender.dev/artifacts/account>. Reading a public page needs
-no token; publishing does. Never put the token in a page or a committed file.
+If you are signed in with the `foldrender` CLI (`foldrender login`), the bridge automatically reads your active
+account token from `$XDG_CONFIG_HOME/foldrender` (default `~/.config/foldrender`) on each request — no
+`FOLDRENDER_TOKEN` environment variable is needed, and running `foldrender login` takes effect immediately
+without restarting your MCP client.
+
+Token resolution order (matching the `foldrender` CLI):
+
+1. `FOLDRENDER_TOKEN` (or `FOLDRENDER_API_TOKEN`) — explicit override; takes precedence over any saved CLI
+   account. Create one under *Account & CLI tokens* at <https://foldrender.dev/artifacts/account>.
+2. `FOLDRENDER_ACCOUNT` — selects a specific saved CLI account (`accounts/<login>`) instead of the active one.
+3. Saved CLI credentials — the active account in `active`, then legacy `token`, then the first saved account.
+
+Reading a public page needs no token; publishing does. Never put a token in a page or a committed file.
 
 ## Client config
 
-`.mcp.json` / `claude_desktop_config.json` / Cline / Kilo:
+Claude Code (reuses your `foldrender login` session automatically):
+
+```sh
+claude mcp add foldrender -- npx -y github:SunflowersLwtech/foldrender-mcp
+```
+
+`.mcp.json` / `claude_desktop_config.json` / Cline / Kilo (omit `env` to use your saved `foldrender login`
+session, or set `FOLDRENDER_TOKEN` / `FOLDRENDER_ACCOUNT` to override):
 
 ```json
 { "mcpServers": { "foldrender": {
     "command": "npx", "args": ["-y", "github:SunflowersLwtech/foldrender-mcp"],
-    "env": { "FOLDRENDER_TOKEN": "<your API token>" } } } }
+    "env": { "FOLDRENDER_TOKEN": "<optional: overrides saved CLI token>" } } } }
 ```
-
-Claude Code: `claude mcp add foldrender -- npx -y github:SunflowersLwtech/foldrender-mcp`
 
 **Hosted (no bridge):** clients that speak streamable-HTTP MCP can connect directly to
 `https://foldrender.dev/artifacts/api/mcp` with `Authorization: Bearer <token>` — same tools, same limits.
